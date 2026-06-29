@@ -1,0 +1,2005 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#6c63ff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MusicFlow" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Offline MP3 Player with Playlists" />
+  <title>MusicFlow</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    /* ===== RESET & BASE ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --accent: #6c63ff;
+      --accent2: #ff6584;
+      --accent3: #43e97b;
+      --bg: #0a0a1a;
+      --bg2: #12122a;
+      --bg3: #1a1a35;
+      --card: rgba(255,255,255,0.05);
+      --card-hover: rgba(255,255,255,0.1);
+      --text: #ffffff;
+      --text2: rgba(255,255,255,0.7);
+      --text3: rgba(255,255,255,0.4);
+      --border: rgba(255,255,255,0.08);
+      --shadow: rgba(108,99,255,0.3);
+      --bar-h: 70px;
+    }
+
+    /* ===== THEMES ===== */
+    body.theme-cosmic { --bg:#0a0a1a; --bg2:#12122a; --bg3:#1a1a35; --accent:#6c63ff; --accent2:#ff6584; --shadow:rgba(108,99,255,0.3); }
+    body.theme-forest { --bg:#0a1a0f; --bg2:#0f2018; --bg3:#172a1f; --accent:#43e97b; --accent2:#38f9d7; --shadow:rgba(67,233,123,0.3); }
+    body.theme-fire   { --bg:#1a0a00; --bg2:#2a1200; --bg3:#351a00; --accent:#ff6b35; --accent2:#ffd700; --shadow:rgba(255,107,53,0.3); }
+
+    html, body {
+      height: 100%; width: 100%;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* ===== SCROLLBAR ===== */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; }
+
+    /* ===== BACKGROUND ANIMATIONS ===== */
+    #bg-canvas {
+      position: fixed; inset: 0; z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ===== INSTALL BANNER ===== */
+    #install-banner {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 30px rgba(0,0,0,0.5);
+      animation: slideDown 0.5s ease;
+    }
+    #install-banner.hidden { display: none !important; }
+    @keyframes slideDown { from { transform:translateY(-100%); } to { transform:translateY(0); } }
+    .install-left { display:flex; align-items:center; gap:12px; }
+    .install-left i { font-size:24px; }
+    .install-text strong { display:block; font-size:15px; }
+    .install-text span { font-size:12px; opacity:0.85; }
+    #install-btn {
+      background: rgba(255,255,255,0.25);
+      border: 2px solid rgba(255,255,255,0.5);
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 25px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    #install-btn:hover { background: rgba(255,255,255,0.4); }
+    #dismiss-install {
+      background: none; border: none; color: rgba(255,255,255,0.7);
+      cursor: pointer; font-size: 18px; padding: 4px;
+      transition: color 0.2s;
+    }
+    #dismiss-install:hover { color: #fff; }
+
+    /* ===== MAIN APP ===== */
+    #app {
+      position: fixed; inset: 0; z-index: 1;
+      display: flex; flex-direction: column;
+      transition: padding-top 0.3s;
+    }
+    #app.banner-visible { padding-top: 60px; }
+
+    /* ===== TOP NAV ===== */
+    #top-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px 12px;
+      background: linear-gradient(to bottom, var(--bg), transparent);
+      flex-shrink: 0;
+    }
+    .nav-brand { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .nav-brand span { color: var(--accent); }
+    .nav-actions { display:flex; gap:10px; }
+    .nav-btn {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: var(--card);
+      color: var(--text2);
+      cursor: pointer;
+      font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+      backdrop-filter: blur(10px);
+    }
+    .nav-btn:hover, .nav-btn.active { background: var(--accent); color: #fff; }
+
+    /* ===== TAB BAR ===== */
+    #tab-bar {
+      display: flex;
+      padding: 0 16px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      flex: 1; padding: 10px 4px;
+      border: none; background: none; color: var(--text3);
+      cursor: pointer; font-size: 12px; font-weight: 600;
+      border-radius: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      transition: all 0.2s;
+      letter-spacing: 0.3px;
+    }
+    .tab-btn i { font-size: 20px; }
+    .tab-btn.active { color: var(--accent); background: rgba(108,99,255,0.1); }
+
+    /* ===== PAGES ===== */
+    #pages {
+      flex: 1; overflow: hidden; position: relative;
+    }
+    .page {
+      position: absolute; inset: 0;
+      overflow-y: auto;
+      padding: 12px 16px calc(var(--bar-h) + 20px);
+      opacity: 0; pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    .page.active {
+      opacity: 1; pointer-events: all; transform: translateY(0);
+    }
+
+    /* ===== NOW PLAYING PAGE ===== */
+    #now-playing-art {
+      width: min(260px, 70vw); height: min(260px, 70vw);
+      margin: 16px auto;
+      border-radius: 24px;
+      background: var(--bg3);
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+      box-shadow: 0 20px 60px var(--shadow);
+      transition: transform 0.3s;
+    }
+    #now-playing-art.playing { transform: scale(1.02); }
+    #now-playing-art img {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+    #now-playing-art .art-icon {
+      font-size: 80px; color: var(--accent); opacity: 0.5;
+    }
+    .art-visualizer {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      height: 40px;
+      display: flex; align-items: flex-end; justify-content: center;
+      gap: 3px; padding: 6px;
+      background: linear-gradient(transparent, rgba(0,0,0,0.5));
+    }
+    .vis-bar {
+      width: 4px; border-radius: 2px;
+      background: var(--accent);
+      animation: visAnim 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes visAnim {
+      from { height: 4px; opacity: 0.5; }
+      to { height: 28px; opacity: 1; }
+    }
+    .vis-bar:nth-child(odd) { animation-duration: 0.6s; }
+    .vis-bar:nth-child(3n) { animation-duration: 1s; }
+    .vis-bar:nth-child(5n) { background: var(--accent2); }
+
+    #song-info { text-align: center; padding: 8px 16px; }
+    #song-title { font-size: 20px; font-weight: 800; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #song-artist { font-size: 14px; color: var(--text2); }
+
+    /* ===== PROGRESS ===== */
+    #progress-section { padding: 12px 20px 8px; }
+    #seek-bar {
+      -webkit-appearance: none;
+      width: 100%; height: 4px;
+      border-radius: 2px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+      position: relative;
+    }
+    #seek-bar::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--shadow);
+      cursor: pointer;
+    }
+    #seek-bar::-moz-range-thumb {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: none;
+      cursor: pointer;
+    }
+    .time-row { display:flex; justify-content:space-between; margin-top:6px; font-size:12px; color:var(--text3); }
+
+    /* ===== CONTROLS ===== */
+    #controls { display:flex; align-items:center; justify-content:center; gap:20px; padding:8px 20px; }
+    .ctrl-btn {
+      border: none; background: none; color: var(--text2);
+      cursor: pointer; font-size: 22px;
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+    .ctrl-btn:hover { color: var(--text); transform: scale(1.1); }
+    .ctrl-btn.active { color: var(--accent); }
+    #play-btn {
+      width: 64px; height: 64px; font-size: 28px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border-radius: 50%;
+      box-shadow: 0 8px 25px var(--shadow);
+    }
+    #play-btn:hover { transform: scale(1.05); box-shadow: 0 12px 35px var(--shadow); }
+
+    /* ===== VOLUME ===== */
+    #volume-row { display:flex; align-items:center; gap:10px; padding:4px 24px 8px; }
+    #volume-row i { color:var(--text3); font-size:14px; }
+    #vol-bar {
+      -webkit-appearance: none;
+      flex:1; height:4px;
+      border-radius:2px; background:var(--border);
+      outline:none; cursor:pointer;
+    }
+    #vol-bar::-webkit-slider-thumb {
+      -webkit-appearance:none; width:14px; height:14px;
+      border-radius:50%; background:var(--accent); cursor:pointer;
+    }
+
+    /* ===== SECTION HEADERS ===== */
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .section-title { font-size: 18px; font-weight: 800; }
+    .section-action { font-size: 13px; color: var(--accent); cursor: pointer; }
+
+    /* ===== SONG LIST ITEMS ===== */
+    .song-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: var(--card);
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid transparent;
+    }
+    .song-item:hover { background: var(--card-hover); border-color: var(--border); }
+    .song-item.active { background: rgba(108,99,255,0.15); border-color: var(--accent); }
+    .song-thumb {
+      width: 50px; height: 50px; border-radius: 12px;
+      background: var(--bg3);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; color: var(--accent); flex-shrink: 0;
+      overflow: hidden; position: relative;
+    }
+    .song-thumb img { width:100%; height:100%; object-fit:cover; }
+    .song-thumb .play-overlay {
+      position:absolute; inset:0;
+      background:rgba(0,0,0,0.5);
+      display:flex; align-items:center; justify-content:center;
+      opacity:0; transition:0.2s;
+      border-radius:12px;
+    }
+    .song-item:hover .play-overlay, .song-item.active .play-overlay { opacity:1; }
+    .song-info { flex:1; min-width:0; }
+    .song-name { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .song-meta { font-size:12px; color:var(--text3); margin-top:2px; }
+    .song-actions { display:flex; gap:8px; flex-shrink:0; }
+    .song-action-btn {
+      width:32px; height:32px; border:none; background:none;
+      color:var(--text3); cursor:pointer; border-radius:8px;
+      display:flex; align-items:center; justify-content:center;
+      font-size:14px; transition:all 0.2s;
+    }
+    .song-action-btn:hover { color:var(--accent); background:var(--card); }
+    .song-action-btn.liked { color:var(--accent2); }
+    .song-duration { font-size:12px; color:var(--text3); flex-shrink:0; }
+
+    /* ===== PLAYLISTS ===== */
+    .playlist-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+    .playlist-card {
+      border-radius:18px; overflow:hidden;
+      background: var(--bg3);
+      cursor:pointer; transition:all 0.2s;
+      border:1px solid var(--border);
+      position:relative;
+    }
+    .playlist-card:hover { transform:translateY(-2px); box-shadow:0 8px 25px rgba(0,0,0,0.3); }
+    .playlist-art {
+      height:100px;
+      display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr;
+      overflow:hidden;
+    }
+    .playlist-art-item {
+      background: var(--bg2);
+      display:flex; align-items:center; justify-content:center;
+      font-size:22px; color:var(--accent); opacity:0.5;
+    }
+    .playlist-art-item img { width:100%; height:100%; object-fit:cover; }
+    .playlist-info { padding:10px 12px; }
+    .playlist-name { font-size:14px; font-weight:700; }
+    .playlist-count { font-size:11px; color:var(--text3); margin-top:2px; }
+    .add-playlist-btn {
+      border:2px dashed var(--border);
+      display:flex; align-items:center; justify-content:center;
+      flex-direction:column; gap:8px;
+      color:var(--text3); height:150px;
+      transition:all 0.2s; border-radius:18px; cursor:pointer;
+    }
+    .add-playlist-btn:hover { border-color:var(--accent); color:var(--accent); }
+    .add-playlist-btn i { font-size:24px; }
+    .add-playlist-btn span { font-size:12px; }
+
+    /* ===== STATS PAGE ===== */
+    .stats-card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+    .stats-card h3 { font-size:16px; font-weight:700; margin-bottom:14px; }
+    .top-song-item {
+      display:flex; align-items:center; gap:12px;
+      padding:10px 0; border-bottom:1px solid var(--border);
+    }
+    .top-song-item:last-child { border-bottom:none; }
+    .rank { font-size:18px; font-weight:800; color:var(--text3); width:28px; text-align:center; }
+    .rank-1 { color:#ffd700; } .rank-2 { color:#c0c0c0; } .rank-3 { color:#cd7f32; }
+    .top-song-info { flex:1; min-width:0; }
+    .top-song-name { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .top-song-plays { font-size:12px; color:var(--text3); }
+    .play-count-bar {
+      height:4px; border-radius:2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      margin-top:4px; transition:width 1s ease;
+    }
+    .stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .stat-box {
+      background:var(--bg3); border-radius:14px; padding:14px;
+      text-align:center;
+    }
+    .stat-num { font-size:28px; font-weight:800; color:var(--accent); }
+    .stat-label { font-size:11px; color:var(--text3); margin-top:4px; }
+    .monthly-label { font-size:13px; color:var(--text2); margin-bottom:10px; }
+
+    /* ===== SETTINGS PAGE ===== */
+    .settings-section { margin-bottom:20px; }
+    .settings-section h3 { font-size:14px; font-weight:700; color:var(--text3); letter-spacing:1px; text-transform:uppercase; margin-bottom:10px; }
+    .settings-item {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:14px 16px; border-radius:14px;
+      background:var(--card); margin-bottom:8px;
+      cursor:pointer;
+    }
+    .settings-item-left { display:flex; align-items:center; gap:12px; }
+    .settings-item-icon { width:38px; height:38px; border-radius:10px; background:var(--bg3); display:flex; align-items:center; justify-content:center; font-size:16px; color:var(--accent); }
+    .settings-item-text strong { display:block; font-size:14px; }
+    .settings-item-text small { font-size:12px; color:var(--text3); }
+
+    /* Toggle */
+    .toggle {
+      width:50px; height:28px; border-radius:14px;
+      background:var(--bg3); position:relative; cursor:pointer;
+      transition:background 0.3s; flex-shrink:0;
+    }
+    .toggle.on { background:var(--accent); }
+    .toggle::after {
+      content:''; position:absolute; top:4px; left:4px;
+      width:20px; height:20px; border-radius:50%;
+      background:#fff; transition:transform 0.3s;
+    }
+    .toggle.on::after { transform:translateX(22px); }
+
+    /* Theme selector */
+    .theme-grid { display:flex; gap:12px; padding:4px 0; }
+    .theme-option {
+      flex:1; padding:12px; border-radius:14px;
+      text-align:center; cursor:pointer;
+      border:2px solid transparent; transition:all 0.2s;
+    }
+    .theme-option.selected { border-color:var(--accent); }
+    .theme-preview {
+      width:100%; height:50px; border-radius:10px;
+      margin-bottom:8px;
+    }
+    .theme-label { font-size:12px; font-weight:600; }
+
+    /* Layout selector */
+    .layout-grid { display:flex; gap:10px; padding:4px 0; }
+    .layout-option {
+      flex:1; padding:10px 8px; border-radius:14px;
+      text-align:center; cursor:pointer;
+      border:2px solid var(--border);
+      background:var(--card);
+      transition:all 0.2s;
+    }
+    .layout-option.selected { border-color:var(--accent); background:rgba(108,99,255,0.1); }
+    .layout-option i { font-size:22px; color:var(--text2); display:block; margin-bottom:6px; }
+    .layout-option.selected i { color:var(--accent); }
+    .layout-option span { font-size:11px; color:var(--text3); }
+
+    /* ===== BOTTOM PLAYER ===== */
+    #mini-player {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+      background: var(--bg2);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      height: var(--bar-h);
+      display: flex; align-items: center;
+      padding: 0 16px;
+      gap: 12px;
+      cursor: pointer;
+    }
+    #mini-player.hidden { transform:translateY(100%); transition:transform 0.3s; }
+    #mini-thumb {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: var(--bg3);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; color: var(--accent); flex-shrink:0;
+      overflow:hidden;
+    }
+    #mini-thumb img { width:100%; height:100%; object-fit:cover; }
+    #mini-info { flex:1; min-width:0; }
+    #mini-title { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #mini-artist { font-size:12px; color:var(--text3); }
+    #mini-controls { display:flex; gap:6px; flex-shrink:0; }
+    .mini-btn {
+      width:38px; height:38px; border:none; background:none;
+      color:var(--text2); cursor:pointer; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:20px; transition:all 0.2s;
+    }
+    .mini-btn:hover { color:var(--accent); }
+    #mini-play-btn { background:var(--accent); color:#fff; font-size:18px; }
+    #mini-play-btn:hover { background:var(--accent2); color:#fff; }
+
+    /* ===== MODALS ===== */
+    .modal-overlay {
+      position:fixed; inset:0; z-index:200;
+      background:rgba(0,0,0,0.7);
+      display:flex; align-items:flex-end; justify-content:center;
+      opacity:0; pointer-events:none; transition:opacity 0.3s;
+    }
+    .modal-overlay.open { opacity:1; pointer-events:all; }
+    .modal-sheet {
+      background:var(--bg2);
+      border-radius:24px 24px 0 0;
+      width:100%; max-height:80vh;
+      padding:20px;
+      transform:translateY(100%); transition:transform 0.3s;
+      overflow-y:auto;
+    }
+    .modal-overlay.open .modal-sheet { transform:translateY(0); }
+    .modal-handle { width:40px; height:4px; border-radius:2px; background:var(--border); margin:0 auto 20px; }
+    .modal-title { font-size:18px; font-weight:800; margin-bottom:16px; }
+
+    /* ===== PLAYLIST MODAL ===== */
+    .pl-item {
+      display:flex; align-items:center; gap:12px;
+      padding:10px 0; cursor:pointer; border-bottom:1px solid var(--border);
+    }
+    .pl-item:last-child { border-bottom:none; }
+    .pl-item i { font-size:16px; color:var(--accent); width:24px; text-align:center; }
+
+    /* ===== EMPTY STATE ===== */
+    .empty-state {
+      text-align:center; padding:40px 20px;
+      color:var(--text3);
+    }
+    .empty-state i { font-size:48px; margin-bottom:16px; display:block; }
+    .empty-state p { font-size:15px; line-height:1.6; }
+    .empty-btn {
+      display:inline-flex; align-items:center; gap:8px;
+      margin-top:20px; padding:12px 24px;
+      background:var(--accent); color:#fff;
+      border:none; border-radius:25px; cursor:pointer;
+      font-size:14px; font-weight:700; transition:all 0.2s;
+    }
+    .empty-btn:hover { transform:scale(1.03); }
+
+    /* ===== SEARCH BAR ===== */
+    .search-bar {
+      display:flex; align-items:center; gap:10px;
+      background:var(--card);
+      border-radius:14px; padding:10px 16px;
+      margin-bottom:16px; border:1px solid var(--border);
+    }
+    .search-bar i { color:var(--text3); }
+    .search-bar input {
+      flex:1; background:none; border:none; outline:none;
+      color:var(--text); font-size:14px;
+    }
+    .search-bar input::placeholder { color:var(--text3); }
+
+    /* ===== TOAST ===== */
+    #toast {
+      position:fixed; bottom:calc(var(--bar-h) + 16px); left:50%;
+      transform:translateX(-50%) translateY(20px);
+      background:var(--bg3); color:var(--text);
+      padding:10px 20px; border-radius:25px;
+      font-size:13px; font-weight:600;
+      border:1px solid var(--border);
+      box-shadow:0 8px 25px rgba(0,0,0,0.4);
+      z-index:300; opacity:0;
+      transition:all 0.3s;
+      white-space:nowrap;
+    }
+    #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+    /* ===== LOADING ===== */
+    #loading-spinner {
+      position:fixed; inset:0; z-index:500;
+      background:var(--bg);
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:20px;
+    }
+    .spinner-logo { font-size:60px; animation:pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.1);} }
+    .spinner-ring {
+      width:50px; height:50px; border-radius:50%;
+      border:3px solid var(--border);
+      border-top-color:var(--accent);
+      animation:spin 0.8s linear infinite;
+    }
+    @keyframes spin { to{transform:rotate(360deg);} }
+    .spinner-text { color:var(--text3); font-size:14px; }
+
+    /* ===== NOW PLAYING LAYOUT VARIATIONS ===== */
+    body.layout-compact #now-playing-art { width:min(180px,50vw); height:min(180px,50vw); }
+    body.layout-fullscreen #now-playing-art { width:min(300px,80vw); height:min(300px,80vw); }
+    body.layout-minimal .art-visualizer { display:none; }
+
+    /* ===== ANIMATIONS ===== */
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    .fade-in { animation:fadeIn 0.3s ease; }
+
+    @media(max-width:380px) {
+      #controls { gap:12px; }
+      .ctrl-btn { width:40px; height:40px; font-size:18px; }
+      #play-btn { width:56px; height:56px; }
+    }
+  </style>
+</head>
+<body class="theme-cosmic layout-normal">
+
+<!-- Loading Screen -->
+<div id="loading-spinner">
+  <div class="spinner-logo">🎵</div>
+  <div class="spinner-ring"></div>
+  <p class="spinner-text">MusicFlow yüklənir...</p>
+</div>
+
+<!-- Install Banner -->
+<div id="install-banner" class="hidden">
+  <div class="install-left">
+    <i class="fas fa-download"></i>
+    <div class="install-text">
+      <strong>Tətbiqi yüklə</strong>
+      <span>İnternetsiz işləyir • Ana ekranda</span>
+    </div>
+  </div>
+  <button id="install-btn"><i class="fas fa-plus"></i> Yüklə</button>
+  <button id="dismiss-install"><i class="fas fa-times"></i></button>
+</div>
+
+<!-- Main App -->
+<canvas id="bg-canvas"></canvas>
+
+<div id="app">
+  <!-- Top Navigation -->
+  <nav id="top-nav">
+    <div class="nav-brand">Music<span>Flow</span></div>
+    <div class="nav-actions">
+      <button class="nav-btn" id="search-btn" title="Axtar"><i class="fas fa-search"></i></button>
+      <button class="nav-btn" id="add-music-btn" title="Musiqi əlavə et"><i class="fas fa-folder-open"></i></button>
+    </div>
+  </nav>
+
+  <!-- Tab Bar -->
+  <div id="tab-bar">
+    <button class="tab-btn active" data-tab="player"><i class="fas fa-music"></i>Player</button>
+    <button class="tab-btn" data-tab="library"><i class="fas fa-headphones"></i>Kitabxana</button>
+    <button class="tab-btn" data-tab="playlists"><i class="fas fa-list-music"></i>Listlər</button>
+    <button class="tab-btn" data-tab="stats"><i class="fas fa-chart-bar"></i>Statistika</button>
+    <button class="tab-btn" data-tab="settings"><i class="fas fa-sliders-h"></i>Tənzim</button>
+  </div>
+
+  <!-- Pages -->
+  <div id="pages">
+
+    <!-- PLAYER PAGE -->
+    <div class="page active" id="page-player">
+      <div id="now-playing-art">
+        <i class="fas fa-music art-icon" id="art-icon"></i>
+        <img id="art-img" src="" style="display:none" alt="Cover" />
+        <div class="art-visualizer" id="visualizer"></div>
+      </div>
+
+      <div id="song-info">
+        <div id="song-title">Musiqi seçilməyib</div>
+        <div id="song-artist">Fayl seç</div>
+      </div>
+
+      <div id="progress-section">
+        <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1" />
+        <div class="time-row">
+          <span id="current-time">0:00</span>
+          <span id="total-time">0:00</span>
+        </div>
+      </div>
+
+      <div id="controls">
+        <button class="ctrl-btn" id="shuffle-btn" title="Qarışıq"><i class="fas fa-random"></i></button>
+        <button class="ctrl-btn" id="prev-btn" title="Əvvəlki"><i class="fas fa-step-backward"></i></button>
+        <button class="ctrl-btn" id="play-btn" title="Oynat"><i class="fas fa-play"></i></button>
+        <button class="ctrl-btn" id="next-btn" title="Növbəti"><i class="fas fa-step-forward"></i></button>
+        <button class="ctrl-btn" id="repeat-btn" title="Təkrarla"><i class="fas fa-redo"></i></button>
+      </div>
+
+      <div id="volume-row">
+        <i class="fas fa-volume-down"></i>
+        <input type="range" id="vol-bar" min="0" max="1" value="0.8" step="0.01" />
+        <i class="fas fa-volume-up"></i>
+      </div>
+    </div>
+
+    <!-- LIBRARY PAGE -->
+    <div class="page" id="page-library">
+      <div class="section-header">
+        <div class="section-title">Bütün Musiqilər</div>
+        <span class="section-action" id="sort-btn"><i class="fas fa-sort"></i> Sırala</span>
+      </div>
+      <div class="search-bar">
+        <i class="fas fa-search"></i>
+        <input type="text" id="library-search" placeholder="Musiqi axtar..." />
+      </div>
+      <div id="song-list">
+        <div class="empty-state fade-in">
+          <i class="fas fa-folder-open"></i>
+          <p>Hələ heç bir musiqi yoxdur.<br/>MP3 fayllarını yükləmək üçün <b>+</b> düyməsinə basın.</p>
+          <button class="empty-btn" id="add-music-empty">
+            <i class="fas fa-plus"></i> Musiqi əlavə et
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLAYLISTS PAGE -->
+    <div class="page" id="page-playlists">
+      <div class="section-header">
+        <div class="section-title">Oynatma Listlərim</div>
+        <span class="section-action" id="new-playlist-btn"><i class="fas fa-plus"></i> Yeni</span>
+      </div>
+      <div class="playlist-grid" id="playlist-grid">
+        <!-- Playlists will be rendered here -->
+      </div>
+      <div class="add-playlist-btn" id="add-playlist-card">
+        <i class="fas fa-plus"></i>
+        <span>Yeni list yarat</span>
+      </div>
+    </div>
+
+    <!-- STATS PAGE -->
+    <div class="page" id="page-stats">
+      <div class="stats-grid" style="margin-bottom:16px">
+        <div class="stat-box">
+          <div class="stat-num" id="stat-total">0</div>
+          <div class="stat-label">Cəmi Mahnı</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-played">0</div>
+          <div class="stat-label">Oynadılan</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-liked">0</div>
+          <div class="stat-label">Bəyənilib</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-playlists">0</div>
+          <div class="stat-label">Listlər</div>
+        </div>
+      </div>
+      <div class="stats-card">
+        <h3>📊 Aylıq Ən Çox Dinlənənlər</h3>
+        <p class="monthly-label" id="current-month"></p>
+        <div id="top-songs-list">
+          <p style="color:var(--text3);font-size:14px;text-align:center;padding:20px">Hələ kifayət qədər məlumat yoxdur</p>
+        </div>
+      </div>
+      <div class="stats-card">
+        <h3>❤️ Bəyəndiyim Mahnılar</h3>
+        <div id="liked-list">
+          <p style="color:var(--text3);font-size:14px;text-align:center;padding:20px">Hələ heç bir mahnı bəyənilməyib</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS PAGE -->
+    <div class="page" id="page-settings">
+      <div class="settings-section">
+        <h3>Görünüş Mövzusu</h3>
+        <div class="theme-grid">
+          <div class="theme-option selected" data-theme="cosmic">
+            <div class="theme-preview" style="background:linear-gradient(135deg,#0a0a1a,#6c63ff)"></div>
+            <div class="theme-label">🌌 Kosmik</div>
+          </div>
+          <div class="theme-option" data-theme="forest">
+            <div class="theme-preview" style="background:linear-gradient(135deg,#0a1a0f,#43e97b)"></div>
+            <div class="theme-label">🌿 Meşə</div>
+          </div>
+          <div class="theme-option" data-theme="fire">
+            <div class="theme-preview" style="background:linear-gradient(135deg,#1a0a00,#ff6b35)"></div>
+            <div class="theme-label">🔥 Alov</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3>Düzülüş Seçimi</h3>
+        <div class="layout-grid">
+          <div class="layout-option selected" data-layout="normal">
+            <i class="fas fa-compress-alt"></i>
+            <span>Normal</span>
+          </div>
+          <div class="layout-option" data-layout="compact">
+            <i class="fas fa-th"></i>
+            <span>Kompakt</span>
+          </div>
+          <div class="layout-option" data-layout="fullscreen">
+            <i class="fas fa-expand"></i>
+            <span>Tam Ekran</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3>Tənzimləmələr</h3>
+        <div class="settings-item">
+          <div class="settings-item-left">
+            <div class="settings-item-icon"><i class="fas fa-random"></i></div>
+            <div class="settings-item-text">
+              <strong>Qarışıq Oynatma</strong>
+              <small>Mahnıları təsadüfi sırada çal</small>
+            </div>
+          </div>
+          <div class="toggle" id="toggle-shuffle"></div>
+        </div>
+        <div class="settings-item">
+          <div class="settings-item-left">
+            <div class="settings-item-icon"><i class="fas fa-redo"></i></div>
+            <div class="settings-item-text">
+              <strong>Avtomatik Təkrar</strong>
+              <small>Mahnı bitdikdə yenidən başlat</small>
+            </div>
+          </div>
+          <div class="toggle" id="toggle-repeat"></div>
+        </div>
+        <div class="settings-item">
+          <div class="settings-item-left">
+            <div class="settings-item-icon"><i class="fas fa-bell"></i></div>
+            <div class="settings-item-text">
+              <strong>Bildirişlər</strong>
+              <small>Mahnı keçid bildirişləri</small>
+            </div>
+          </div>
+          <div class="toggle on" id="toggle-notify"></div>
+        </div>
+        <div class="settings-item" id="clear-data-btn">
+          <div class="settings-item-left">
+            <div class="settings-item-icon" style="color:var(--accent2)"><i class="fas fa-trash"></i></div>
+            <div class="settings-item-text">
+              <strong>Məlumatları Sil</strong>
+              <small>Bütün musiqiləri və statistikanı sil</small>
+            </div>
+          </div>
+          <i class="fas fa-chevron-right" style="color:var(--text3)"></i>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3>Tətbiq Haqqında</h3>
+        <div class="stats-card">
+          <div style="text-align:center">
+            <div style="font-size:40px;margin-bottom:8px">🎵</div>
+            <div style="font-size:18px;font-weight:800">MusicFlow</div>
+            <div style="font-size:13px;color:var(--text3);margin-top:4px">Versiya 2.0 • PWA</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:8px">İnternetsiz işləyən MP3 player<br/>PWA standartına uyğun</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /pages -->
+
+  <!-- Mini Player -->
+  <div id="mini-player" class="hidden">
+    <div id="mini-thumb"><i class="fas fa-music"></i></div>
+    <div id="mini-info">
+      <div id="mini-title">Musiqi yoxdur</div>
+      <div id="mini-artist">--</div>
+    </div>
+    <div id="mini-controls">
+      <button class="mini-btn" id="mini-prev"><i class="fas fa-step-backward"></i></button>
+      <button class="mini-btn" id="mini-play-btn"><i class="fas fa-play"></i></button>
+      <button class="mini-btn" id="mini-next"><i class="fas fa-step-forward"></i></button>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- Toast Notification -->
+<div id="toast"></div>
+
+<!-- Playlist Selection Modal -->
+<div class="modal-overlay" id="playlist-modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Liste Əlavə Et</div>
+    <div id="playlist-modal-list"></div>
+  </div>
+</div>
+
+<!-- New Playlist Modal -->
+<div class="modal-overlay" id="new-playlist-modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Yeni Liste Yarat</div>
+    <div style="margin-bottom:16px">
+      <input type="text" id="new-playlist-name" placeholder="List adı..."
+        style="width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:16px;outline:none" />
+    </div>
+    <button id="create-playlist-confirm" style="width:100%;padding:14px;background:var(--accent);color:#fff;border:none;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer">
+      Yarat
+    </button>
+  </div>
+</div>
+
+<!-- Playlist Songs Modal -->
+<div class="modal-overlay" id="playlist-songs-modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="playlist-songs-title">Liste</div>
+    <div id="playlist-songs-list"></div>
+    <button id="play-playlist-btn" style="width:100%;padding:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px">
+      <i class="fas fa-play"></i> Bütün Siyahını Çal
+    </button>
+  </div>
+</div>
+
+<!-- Hidden file input -->
+<input type="file" id="file-input" multiple accept="audio/*" style="display:none" />
+
+<script>
+// =====================================================
+// MusicFlow PWA - Main App Logic
+// =====================================================
+
+const DB_NAME = 'MusicFlowDB';
+const DB_VERSION = 2;
+let db;
+let songs = [];
+let playlists = [];
+let currentIndex = -1;
+let isPlaying = false;
+let isShuffle = false;
+let isRepeat = false;
+let currentPlaylistFilter = null;
+let currentSongForPlaylist = null;
+let viewingPlaylistId = null;
+let deferredPrompt = null;
+let searchQuery = '';
+let sortOrder = 'name';
+let audioContext = null;
+
+const audio = new Audio();
+audio.preload = 'auto';
+
+// DOM refs
+const playBtn = document.getElementById('play-btn');
+const prevBtn = document.getElementById('prev-btn');
+const nextBtn = document.getElementById('next-btn');
+const shuffleBtn = document.getElementById('shuffle-btn');
+const repeatBtn = document.getElementById('repeat-btn');
+const seekBar = document.getElementById('seek-bar');
+const volBar = document.getElementById('vol-bar');
+const currentTimeEl = document.getElementById('current-time');
+const totalTimeEl = document.getElementById('total-time');
+const songTitle = document.getElementById('song-title');
+const songArtist = document.getElementById('song-artist');
+const artIcon = document.getElementById('art-icon');
+const artImg = document.getElementById('art-img');
+const visualizer = document.getElementById('visualizer');
+const artBox = document.getElementById('now-playing-art');
+const miniPlayer = document.getElementById('mini-player');
+const miniTitle = document.getElementById('mini-title');
+const miniArtist = document.getElementById('mini-artist');
+const miniThumb = document.getElementById('mini-thumb');
+const miniPlayBtn = document.getElementById('mini-play-btn');
+const miniPrev = document.getElementById('mini-prev');
+const miniNext = document.getElementById('mini-next');
+const songList = document.getElementById('song-list');
+const librarySearch = document.getElementById('library-search');
+const toast = document.getElementById('toast');
+const installBanner = document.getElementById('install-banner');
+const installBtn = document.getElementById('install-btn');
+const dismissInstall = document.getElementById('dismiss-install');
+const fileInput = document.getElementById('file-input');
+const loadingSpinner = document.getElementById('loading-spinner');
+
+// =====================================================
+// IndexedDB
+// =====================================================
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('songs')) {
+        const s = d.createObjectStore('songs', { keyPath: 'id', autoIncrement: true });
+        s.createIndex('name', 'name', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('playlists')) {
+        d.createObjectStore('playlists', { keyPath: 'id', autoIncrement: true });
+      }
+      if (!d.objectStoreNames.contains('stats')) {
+        d.createObjectStore('stats', { keyPath: 'songId' });
+      }
+      if (!d.objectStoreNames.contains('prefs')) {
+        d.createObjectStore('prefs', { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbGet(store, key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbGetAll(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbPut(store, value) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).put(value);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbDelete(store, key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).delete(key);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbClear(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// =====================================================
+// PREFERENCES
+// =====================================================
+async function savePref(key, value) {
+  await dbPut('prefs', { key, value });
+}
+
+async function loadPref(key, defaultVal) {
+  const r = await dbGet('prefs', key);
+  return r ? r.value : defaultVal;
+}
+
+// =====================================================
+// APP INIT
+// =====================================================
+async function init() {
+  await openDB();
+  songs = await dbGetAll('songs');
+  playlists = await dbGetAll('playlists');
+
+  // Load preferences
+  isShuffle = await loadPref('shuffle', false);
+  isRepeat = await loadPref('repeat', false);
+  const theme = await loadPref('theme', 'cosmic');
+  const layout = await loadPref('layout', 'normal');
+  const vol = await loadPref('volume', 0.8);
+  const lastIndex = await loadPref('lastIndex', -1);
+
+  applyTheme(theme);
+  applyLayout(layout);
+  updateShuffleBtn();
+  updateRepeatBtn();
+  audio.volume = vol;
+  volBar.value = vol;
+
+  if (isShuffle) document.getElementById('toggle-shuffle').classList.add('on');
+  if (isRepeat) document.getElementById('toggle-repeat').classList.add('on');
+
+  // Set current index
+  if (lastIndex >= 0 && lastIndex < songs.length) {
+    currentIndex = lastIndex;
+    loadSong(currentIndex, false);
+  }
+
+  renderSongList();
+  renderPlaylists();
+  updateStats();
+  setupVisualizer();
+  setupBgCanvas();
+  registerServiceWorker();
+
+  // Hide loading
+  setTimeout(() => {
+    loadingSpinner.style.opacity = '0';
+    loadingSpinner.style.transition = 'opacity 0.5s';
+    setTimeout(() => { loadingSpinner.style.display = 'none'; }, 500);
+  }, 800);
+}
+
+// =====================================================
+// SERVICE WORKER
+// =====================================================
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').then((reg) => {
+      console.log('SW registered:', reg.scope);
+    }).catch(console.error);
+  }
+}
+
+// =====================================================
+// PWA INSTALL
+// =====================================================
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+
+  const dismissed = localStorage.getItem('installDismissed');
+  if (!dismissed) {
+    installBanner.classList.remove('hidden');
+    document.getElementById('app').classList.add('banner-visible');
+  }
+});
+
+installBtn.addEventListener('click', async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const result = await deferredPrompt.userChoice;
+    if (result.outcome === 'accepted') {
+      showToast('✅ Tətbiq quraşdırıldı!');
+    }
+    deferredPrompt = null;
+  }
+  installBanner.classList.add('hidden');
+  document.getElementById('app').classList.remove('banner-visible');
+});
+
+dismissInstall.addEventListener('click', () => {
+  installBanner.classList.add('hidden');
+  document.getElementById('app').classList.remove('banner-visible');
+  localStorage.setItem('installDismissed', '1');
+});
+
+window.addEventListener('appinstalled', () => {
+  installBanner.classList.add('hidden');
+  document.getElementById('app').classList.remove('banner-visible');
+  deferredPrompt = null;
+  showToast('🎉 MusicFlow ana ekranda!');
+});
+
+// =====================================================
+// FILE HANDLING
+// =====================================================
+document.getElementById('add-music-btn').addEventListener('click', () => fileInput.click());
+document.getElementById('add-music-empty').addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
+
+  showToast(`⏳ ${files.length} fayl yüklənir...`);
+
+  let added = 0;
+  for (const file of files) {
+    if (!file.type.startsWith('audio/')) continue;
+
+    const arrayBuffer = await file.arrayBuffer();
+    const blob = new Blob([arrayBuffer], { type: file.type });
+    const dataUrl = await blobToDataUrl(blob);
+
+    // Try to extract metadata from filename
+    const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '');
+    let trackName = nameWithoutExt;
+    let artistName = 'Bilinməyən';
+
+    if (nameWithoutExt.includes(' - ')) {
+      const parts = nameWithoutExt.split(' - ');
+      artistName = parts[0].trim();
+      trackName = parts.slice(1).join(' - ').trim();
+    }
+
+    const songData = {
+      name: trackName,
+      artist: artistName,
+      filename: file.name,
+      data: dataUrl,
+      size: file.size,
+      type: file.type,
+      addedAt: Date.now(),
+      liked: false,
+      cover: null
+    };
+
+    await dbPut('songs', songData);
+    added++;
+  }
+
+  songs = await dbGetAll('songs');
+  renderSongList();
+  renderPlaylists();
+  updateStats();
+
+  if (added > 0 && currentIndex === -1) {
+    currentIndex = 0;
+    loadSong(0, false);
+  }
+
+  showToast(`✅ ${added} musiqi əlavə edildi!`);
+  fileInput.value = '';
+});
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target.result);
+    reader.readAsDataURL(blob);
+  });
+}
+
+// =====================================================
+// AUDIO PLAYER
+// =====================================================
+function loadSong(index, autoPlay = true) {
+  if (index < 0 || index >= songs.length) return;
+
+  currentIndex = index;
+  const song = songs[index];
+
+  audio.src = song.data;
+  audio.load();
+
+  songTitle.textContent = song.name;
+  songArtist.textContent = song.artist;
+  miniTitle.textContent = song.name;
+  miniArtist.textContent = song.artist;
+
+  // Update art
+  if (song.cover) {
+    artImg.src = song.cover;
+    artImg.style.display = 'block';
+    artIcon.style.display = 'none';
+    miniThumb.innerHTML = `<img src="${song.cover}" style="width:100%;height:100%;object-fit:cover;border-radius:12px" />`;
+  } else {
+    artImg.style.display = 'none';
+    artIcon.style.display = 'block';
+    miniThumb.innerHTML = '<i class="fas fa-music"></i>';
+  }
+
+  miniPlayer.classList.remove('hidden');
+
+  if (autoPlay) {
+    playAudio();
+  }
+
+  renderSongList();
+  savePref('lastIndex', currentIndex);
+
+  // Track play count
+  incrementPlayCount(song.id);
+
+  // Media Session API
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: song.name,
+      artist: song.artist,
+      artwork: song.cover ? [{ src: song.cover, sizes: '192x192', type: 'image/png' }] : []
+    });
+    navigator.mediaSession.setActionHandler('play', playAudio);
+    navigator.mediaSession.setActionHandler('pause', pauseAudio);
+    navigator.mediaSession.setActionHandler('previoustrack', playPrev);
+    navigator.mediaSession.setActionHandler('nexttrack', playNext);
+  }
+}
+
+function playAudio() {
+  audio.play().then(() => {
+    isPlaying = true;
+    playBtn.innerHTML = '<i class="fas fa-pause"></i>';
+    miniPlayBtn.innerHTML = '<i class="fas fa-pause"></i>';
+    artBox.classList.add('playing');
+    startVisualizerAnimation();
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+  }).catch(console.error);
+}
+
+function pauseAudio() {
+  audio.pause();
+  isPlaying = false;
+  playBtn.innerHTML = '<i class="fas fa-play"></i>';
+  miniPlayBtn.innerHTML = '<i class="fas fa-play"></i>';
+  artBox.classList.remove('playing');
+  stopVisualizerAnimation();
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+}
+
+function playPrev() {
+  if (currentIndex <= 0) {
+    currentIndex = songs.length - 1;
+  } else {
+    currentIndex--;
+  }
+  loadSong(currentIndex);
+}
+
+function playNext() {
+  if (isRepeat) {
+    audio.currentTime = 0;
+    playAudio();
+    return;
+  }
+  if (isShuffle) {
+    let next;
+    do { next = Math.floor(Math.random() * songs.length); }
+    while (next === currentIndex && songs.length > 1);
+    loadSong(next);
+  } else {
+    if (currentIndex >= songs.length - 1) {
+      currentIndex = 0;
+    } else {
+      currentIndex++;
+    }
+    loadSong(currentIndex);
+  }
+}
+
+playBtn.addEventListener('click', () => {
+  if (songs.length === 0) return;
+  if (currentIndex === -1) { currentIndex = 0; loadSong(0); return; }
+  isPlaying ? pauseAudio() : playAudio();
+});
+
+prevBtn.addEventListener('click', playPrev);
+nextBtn.addEventListener('click', playNext);
+miniPlayBtn.addEventListener('click', (e) => { e.stopPropagation(); playBtn.click(); });
+miniPrev.addEventListener('click', (e) => { e.stopPropagation(); playPrev(); });
+miniNext.addEventListener('click', (e) => { e.stopPropagation(); playNext(); });
+
+miniPlayer.addEventListener('click', () => {
+  switchTab('player');
+});
+
+shuffleBtn.addEventListener('click', () => {
+  isShuffle = !isShuffle;
+  updateShuffleBtn();
+  savePref('shuffle', isShuffle);
+  document.getElementById('toggle-shuffle').classList.toggle('on', isShuffle);
+  showToast(isShuffle ? '🔀 Qarışıq rejim açıldı' : '🔀 Qarışıq rejim bağlandı');
+});
+
+repeatBtn.addEventListener('click', () => {
+  isRepeat = !isRepeat;
+  updateRepeatBtn();
+  savePref('repeat', isRepeat);
+  document.getElementById('toggle-repeat').classList.toggle('on', isRepeat);
+  showToast(isRepeat ? '🔁 Təkrar rejim açıldı' : '🔁 Təkrar rejim bağlandı');
+});
+
+function updateShuffleBtn() {
+  shuffleBtn.classList.toggle('active', isShuffle);
+}
+function updateRepeatBtn() {
+  repeatBtn.classList.toggle('active', isRepeat);
+}
+
+audio.addEventListener('ended', () => {
+  if (isRepeat) {
+    audio.currentTime = 0;
+    playAudio();
+  } else {
+    playNext();
+  }
+});
+
+audio.addEventListener('timeupdate', () => {
+  if (audio.duration) {
+    seekBar.value = (audio.currentTime / audio.duration) * 100;
+    currentTimeEl.textContent = formatTime(audio.currentTime);
+    totalTimeEl.textContent = formatTime(audio.duration);
+  }
+});
+
+audio.addEventListener('loadedmetadata', () => {
+  totalTimeEl.textContent = formatTime(audio.duration);
+});
+
+seekBar.addEventListener('input', () => {
+  if (audio.duration) {
+    audio.currentTime = (seekBar.value / 100) * audio.duration;
+  }
+});
+
+volBar.addEventListener('input', () => {
+  audio.volume = volBar.value;
+  savePref('volume', volBar.value);
+});
+
+function formatTime(sec) {
+  if (!sec || isNaN(sec)) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+// =====================================================
+// SONG LIST RENDER
+// =====================================================
+function renderSongList() {
+  let filtered = songs;
+
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    filtered = songs.filter(s =>
+      s.name.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q)
+    );
+  }
+
+  if (currentPlaylistFilter !== null) {
+    const pl = playlists.find(p => p.id === currentPlaylistFilter);
+    if (pl) filtered = songs.filter(s => pl.songs.includes(s.id));
+  }
+
+  // Sort
+  filtered = [...filtered].sort((a, b) => {
+    if (sortOrder === 'name') return a.name.localeCompare(b.name);
+    if (sortOrder === 'artist') return a.artist.localeCompare(b.artist);
+    if (sortOrder === 'date') return b.addedAt - a.addedAt;
+    return 0;
+  });
+
+  if (filtered.length === 0) {
+    if (songs.length === 0) {
+      songList.innerHTML = `
+        <div class="empty-state fade-in">
+          <i class="fas fa-folder-open"></i>
+          <p>Hələ heç bir musiqi yoxdur.<br/>MP3 fayllarını yükləmək üçün <b>+</b> düyməsinə basın.</p>
+          <button class="empty-btn" id="add-music-empty"><i class="fas fa-plus"></i> Musiqi əlavə et</button>
+        </div>`;
+      document.getElementById('add-music-empty').addEventListener('click', () => fileInput.click());
+    } else {
+      songList.innerHTML = `<div class="empty-state fade-in"><i class="fas fa-search"></i><p>Nəticə tapılmadı</p></div>`;
+    }
+    return;
+  }
+
+  songList.innerHTML = filtered.map((song, i) => {
+    const isActive = songs.indexOf(song) === currentIndex;
+    return `
+      <div class="song-item ${isActive ? 'active' : ''} fade-in" data-id="${song.id}">
+        <div class="song-thumb">
+          ${song.cover ? `<img src="${song.cover}" alt="" />` : '<i class="fas fa-music"></i>'}
+          <div class="play-overlay"><i class="fas fa-${isActive && isPlaying ? 'pause' : 'play'}"></i></div>
+        </div>
+        <div class="song-info">
+          <div class="song-name">${escHtml(song.name)}</div>
+          <div class="song-meta">${escHtml(song.artist)}</div>
+        </div>
+        <button class="song-action-btn ${song.liked ? 'liked' : ''}" data-action="like" data-id="${song.id}" title="Bəyən">
+          <i class="fa${song.liked ? 's' : 'r'} fa-heart"></i>
+        </button>
+        <button class="song-action-btn" data-action="add-pl" data-id="${song.id}" title="Liste əlavə et">
+          <i class="fas fa-plus"></i>
+        </button>
+        <button class="song-action-btn" data-action="delete" data-id="${song.id}" title="Sil">
+          <i class="fas fa-trash"></i>
+        </button>
+      </div>`;
+  }).join('');
+
+  // Events
+  songList.querySelectorAll('.song-item').forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action]')) return;
+      const id = parseInt(el.dataset.id);
+      const idx = songs.findIndex(s => s.id === id);
+      if (idx !== -1) {
+        loadSong(idx, true);
+        switchTab('player');
+      }
+    });
+  });
+
+  songList.querySelectorAll('[data-action="like"]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = parseInt(btn.dataset.id);
+      const song = songs.find(s => s.id === id);
+      if (!song) return;
+      song.liked = !song.liked;
+      await dbPut('songs', song);
+      renderSongList();
+      updateStats();
+      showToast(song.liked ? '❤️ Bəyənilib' : '💔 Bəyənmə ləğv edildi');
+    });
+  });
+
+  songList.querySelectorAll('[data-action="add-pl"]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      currentSongForPlaylist = parseInt(btn.dataset.id);
+      openPlaylistModal();
+    });
+  });
+
+  songList.querySelectorAll('[data-action="delete"]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = parseInt(btn.dataset.id);
+      await dbDelete('songs', id);
+      songs = await dbGetAll('songs');
+      if (currentIndex >= songs.length) currentIndex = songs.length - 1;
+      renderSongList();
+      updateStats();
+      showToast('🗑️ Musiqi silindi');
+    });
+  });
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Search
+librarySearch.addEventListener('input', (e) => {
+  searchQuery = e.target.value;
+  renderSongList();
+});
+
+// Sort
+document.getElementById('sort-btn').addEventListener('click', () => {
+  const orders = ['name', 'artist', 'date'];
+  const labels = { name: 'Ada görə', artist: 'İfaçıya görə', date: 'Tarixə görə' };
+  sortOrder = orders[(orders.indexOf(sortOrder) + 1) % orders.length];
+  renderSongList();
+  showToast(`📋 Sıralama: ${labels[sortOrder]}`);
+});
+
+// =====================================================
+// PLAYLISTS
+// =====================================================
+function renderPlaylists() {
+  const grid = document.getElementById('playlist-grid');
+
+  if (playlists.length === 0) {
+    grid.innerHTML = `
+      <div class="empty-state fade-in" style="grid-column:1/-1">
+        <i class="fas fa-list-music"></i>
+        <p>Hələ heç bir liste yoxdur</p>
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = playlists.map(pl => {
+    const plSongs = songs.filter(s => pl.songs.includes(s.id)).slice(0, 4);
+    const artItems = Array.from({ length: 4 }, (_, i) => {
+      const s = plSongs[i];
+      return s && s.cover
+        ? `<div class="playlist-art-item"><img src="${s.cover}" /></div>`
+        : `<div class="playlist-art-item"><i class="fas fa-music"></i></div>`;
+    }).join('');
+
+    return `
+      <div class="playlist-card fade-in" data-pl-id="${pl.id}">
+        <div class="playlist-art">${artItems}</div>
+        <div class="playlist-info">
+          <div class="playlist-name">${escHtml(pl.name)}</div>
+          <div class="playlist-count">${pl.songs.length} mahnı</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  grid.querySelectorAll('.playlist-card').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = parseInt(el.dataset.plId);
+      openPlaylistSongsModal(id);
+    });
+  });
+}
+
+// New Playlist
+document.getElementById('new-playlist-btn').addEventListener('click', openNewPlaylistModal);
+document.getElementById('add-playlist-card').addEventListener('click', openNewPlaylistModal);
+
+function openNewPlaylistModal() {
+  document.getElementById('new-playlist-name').value = '';
+  document.getElementById('new-playlist-modal').classList.add('open');
+}
+
+document.getElementById('create-playlist-confirm').addEventListener('click', async () => {
+  const name = document.getElementById('new-playlist-name').value.trim();
+  if (!name) return;
+  const pl = { name, songs: [], createdAt: Date.now() };
+  await dbPut('playlists', pl);
+  playlists = await dbGetAll('playlists');
+  renderPlaylists();
+  updateStats();
+  document.getElementById('new-playlist-modal').classList.remove('open');
+  showToast('✅ Liste yaradıldı!');
+});
+
+// Playlist song selection modal
+function openPlaylistModal() {
+  const list = document.getElementById('playlist-modal-list');
+  if (playlists.length === 0) {
+    list.innerHTML = `
+      <div style="text-align:center;padding:20px;color:var(--text3)">
+        <p>Hələ liste yoxdur</p>
+        <button class="empty-btn" style="margin-top:12px" onclick="openNewPlaylistModal();document.getElementById('playlist-modal').classList.remove('open')">
+          <i class="fas fa-plus"></i> Yeni Liste Yarat
+        </button>
+      </div>`;
+  } else {
+    list.innerHTML = playlists.map(pl => `
+      <div class="pl-item" data-pl-id="${pl.id}">
+        <i class="fas fa-list-music"></i>
+        <div>
+          <div style="font-size:14px;font-weight:600">${escHtml(pl.name)}</div>
+          <div style="font-size:12px;color:var(--text3)">${pl.songs.length} mahnı</div>
+        </div>
+      </div>
+    `).join('');
+
+    list.querySelectorAll('.pl-item').forEach(el => {
+      el.addEventListener('click', async () => {
+        const plId = parseInt(el.dataset.plId);
+        const pl = playlists.find(p => p.id === plId);
+        if (!pl) return;
+        if (!pl.songs.includes(currentSongForPlaylist)) {
+          pl.songs.push(currentSongForPlaylist);
+          await dbPut('playlists', pl);
+          playlists = await dbGetAll('playlists');
+          renderPlaylists();
+          showToast('✅ Liste əlavə edildi!');
+        } else {
+          showToast('ℹ️ Artıq bu listdədir');
+        }
+        document.getElementById('playlist-modal').classList.remove('open');
+      });
+    });
+  }
+  document.getElementById('playlist-modal').classList.add('open');
+}
+
+function openPlaylistSongsModal(plId) {
+  viewingPlaylistId = plId;
+  const pl = playlists.find(p => p.id === plId);
+  if (!pl) return;
+
+  document.getElementById('playlist-songs-title').textContent = pl.name;
+
+  const plSongs = songs.filter(s => pl.songs.includes(s.id));
+  const listEl = document.getElementById('playlist-songs-list');
+
+  if (plSongs.length === 0) {
+    listEl.innerHTML = `<div class="empty-state"><i class="fas fa-music"></i><p>Bu listdə mahnı yoxdur</p></div>`;
+  } else {
+    listEl.innerHTML = plSongs.map(s => `
+      <div class="song-item fade-in" data-song-id="${s.id}">
+        <div class="song-thumb">
+          ${s.cover ? `<img src="${s.cover}" />` : '<i class="fas fa-music"></i>'}
+          <div class="play-overlay"><i class="fas fa-play"></i></div>
+        </div>
+        <div class="song-info">
+          <div class="song-name">${escHtml(s.name)}</div>
+          <div class="song-meta">${escHtml(s.artist)}</div>
+        </div>
+        <button class="song-action-btn" data-rm-id="${s.id}" title="Listdən çıxar" style="color:var(--accent2)">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+    `).join('');
+
+    listEl.querySelectorAll('.song-item').forEach(el => {
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-rm-id]')) return;
+        const id = parseInt(el.dataset.songId);
+        const idx = songs.findIndex(s => s.id === id);
+        if (idx !== -1) {
+          loadSong(idx, true);
+          document.getElementById('playlist-songs-modal').classList.remove('open');
+          switchTab('player');
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-rm-id]').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const sid = parseInt(btn.dataset.rmId);
+        pl.songs = pl.songs.filter(id => id !== sid);
+        await dbPut('playlists', pl);
+        playlists = await dbGetAll('playlists');
+        renderPlaylists();
+        openPlaylistSongsModal(plId);
+      });
+    });
+  }
+
+  document.getElementById('playlist-songs-modal').classList.add('open');
+}
+
+document.getElementById('play-playlist-btn').addEventListener('click', () => {
+  if (viewingPlaylistId === null) return;
+  const pl = playlists.find(p => p.id === viewingPlaylistId);
+  if (!pl || pl.songs.length === 0) return;
+  const plSongs = songs.filter(s => pl.songs.includes(s.id));
+  if (plSongs.length === 0) return;
+  const firstIdx = songs.indexOf(plSongs[0]);
+  if (firstIdx !== -1) {
+    loadSong(firstIdx, true);
+    document.getElementById('playlist-songs-modal').classList.remove('open');
+    switchTab('player');
+  }
+});
+
+// Close modals on backdrop click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// =====================================================
+// STATS
+// =====================================================
+async function incrementPlayCount(songId) {
+  const existing = await dbGet('stats', songId) || { songId, count: 0, month: getCurrentMonth() };
+  if (existing.month !== getCurrentMonth()) {
+    existing.month = getCurrentMonth();
+    existing.monthCount = 1;
+  } else {
+    existing.monthCount = (existing.monthCount || 0) + 1;
+  }
+  existing.count = (existing.count || 0) + 1;
+  await dbPut('stats', existing);
+  renderTopSongs();
+}
+
+function getCurrentMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}`;
+}
+
+async function renderTopSongs() {
+  const stats = await dbGetAll('stats');
+  const current = stats.filter(s => s.month === getCurrentMonth())
+    .sort((a, b) => (b.monthCount || 0) - (a.monthCount || 0))
+    .slice(0, 10);
+
+  const el = document.getElementById('top-songs-list');
+  if (current.length === 0) {
+    el.innerHTML = `<p style="color:var(--text3);font-size:14px;text-align:center;padding:20px">Hələ kifayət qədər məlumat yoxdur</p>`;
+    return;
+  }
+
+  const maxCount = current[0].monthCount || 1;
+  el.innerHTML = current.map((stat, i) => {
+    const song = songs.find(s => s.id === stat.songId);
+    if (!song) return '';
+    const pct = Math.round(((stat.monthCount || 0) / maxCount) * 100);
+    const rankClass = i < 3 ? `rank-${i + 1}` : '';
+    const medals = ['🥇','🥈','🥉'];
+    return `
+      <div class="top-song-item">
+        <div class="rank ${rankClass}">${i < 3 ? medals[i] : i + 1}</div>
+        <div class="top-song-info">
+          <div class="top-song-name">${escHtml(song.name)}</div>
+          <div class="top-song-plays">${stat.monthCount || 0} dəfə dinlənildi</div>
+          <div class="play-count-bar" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function updateStats() {
+  document.getElementById('stat-total').textContent = songs.length;
+  document.getElementById('stat-liked').textContent = songs.filter(s => s.liked).length;
+  document.getElementById('stat-playlists').textContent = playlists.length;
+  const stats = await dbGetAll('stats');
+  document.getElementById('stat-played').textContent = stats.reduce((acc, s) => acc + (s.count || 0), 0);
+
+  // Month label
+  const months = ['Yanvar','Fevral','Mart','Aprel','May','İyun','İyul','Avqust','Sentyabr','Oktyabr','Noyabr','Dekabr'];
+  const d = new Date();
+  document.getElementById('current-month').textContent = `${months[d.getMonth()]} ${d.getFullYear()}`;
+
+  // Liked songs
+  const liked = songs.filter(s => s.liked);
+  const likedEl = document.getElementById('liked-list');
+  if (liked.length === 0) {
+    likedEl.innerHTML = `<p style="color:var(--text3);font-size:14px;text-align:center;padding:20px">Hələ heç bir mahnı bəyənilməyib</p>`;
+  } else {
+    likedEl.innerHTML = liked.slice(0, 5).map(s => `
+      <div class="top-song-item">
+        <div class="rank">❤️</div>
+        <div class="top-song-info">
+          <div class="top-song-name">${escHtml(s.name)}</div>
+          <div class="top-song-plays">${escHtml(s.artist)}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  await renderTopSongs();
+}
+
+// =====================================================
+// SETTINGS
+// =====================================================
+
+// Theme
+document.querySelectorAll('.theme-option').forEach(el => {
+  el.addEventListener('click', () => {
+    const theme = el.dataset.theme;
+    document.querySelectorAll('.theme-option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    applyTheme(theme);
+    savePref('theme', theme);
+  });
+});
+
+function applyTheme(theme) {
+  document.body.className = document.body.className.replace(/theme-\w+/, '');
+  document.body.classList.add(`theme-${theme}`);
+  document.querySelectorAll('.theme-option').forEach(o => {
+    o.classList.toggle('selected', o.dataset.theme === theme);
+  });
+}
+
+// Layout
+document.querySelectorAll('.layout-option').forEach(el => {
+  el.addEventListener('click', () => {
+    const layout = el.dataset.layout;
+    document.querySelectorAll('.layout-option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    applyLayout(layout);
+    savePref('layout', layout);
+  });
+});
+
+function applyLayout(layout) {
+  document.body.className = document.body.className.replace(/layout-\w+/, '');
+  document.body.classList.add(`layout-${layout}`);
+  document.querySelectorAll('.layout-option').forEach(o => {
+    o.classList.toggle('selected', o.dataset.layout === layout);
+  });
+}
+
+// Toggle settings
+document.getElementById('toggle-shuffle').addEventListener('click', function() {
+  this.classList.toggle('on');
+  isShuffle = this.classList.contains('on');
+  updateShuffleBtn();
+  savePref('shuffle', isShuffle);
+});
+
+document.getElementById('toggle-repeat').addEventListener('click', function() {
+  this.classList.toggle('on');
+  isRepeat = this.classList.contains('on');
+  updateRepeatBtn();
+  savePref('repeat', isRepeat);
+});
+
+document.getElementById('toggle-notify').addEventListener('click', function() {
+  this.classList.toggle('on');
+});
+
+// Clear data
+document.getElementById('clear-data-btn').addEventListener('click', async () => {
+  if (!confirm('Bütün musiqilər və statistika silinsin? Bu əməliyyat geri alına bilməz!')) return;
+  await dbClear('songs');
+  await dbClear('stats');
+  songs = [];
+  currentIndex = -1;
+  audio.src = '';
+  isPlaying = false;
+  playBtn.innerHTML = '<i class="fas fa-play"></i>';
+  miniPlayBtn.innerHTML = '<i class="fas fa-play"></i>';
+  songTitle.textContent = 'Musiqi seçilməyib';
+  songArtist.textContent = 'Fayl seç';
+  miniPlayer.classList.add('hidden');
+  renderSongList();
+  updateStats();
+  showToast('🗑️ Bütün məlumatlar silindi');
+});
+
+// =====================================================
+// TAB NAVIGATION
+// =====================================================
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${tab}`));
+
+  if (tab === 'stats') updateStats();
+  if (tab === 'library') {
+    currentPlaylistFilter = null;
+    renderSongList();
+  }
+}
+
+// =====================================================
+// VISUALIZER
+// =====================================================
+function setupVisualizer() {
+  // Create visual bars
+  visualizer.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'vis-bar';
+    bar.style.animationDelay = `${i * 0.07}s`;
+    bar.style.height = '4px';
+    visualizer.appendChild(bar);
+  }
+}
+
+function startVisualizerAnimation() {
+  visualizer.style.display = 'flex';
+  visualizer.querySelectorAll('.vis-bar').forEach(b => b.style.animationPlayState = 'running');
+}
+
+function stopVisualizerAnimation() {
+  visualizer.querySelectorAll('.vis-bar').forEach(b => {
+    b.style.animationPlayState = 'paused';
+    b.style.height = '4px';
+  });
+}
+
+// =====================================================
+// BACKGROUND CANVAS
+// =====================================================
+function setupBgCanvas() {
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let w, h, particles = [];
+
+  function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+
+  function createParticle() {
+    return {
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: Math.random() * 2 + 0.5,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      alpha: Math.random() * 0.5 + 0.1
+    };
+  }
+
+  resize();
+  for (let i = 0; i < 60; i++) particles.push(createParticle());
+  window.addEventListener('resize', resize);
+
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#6c63ff';
+
+    particles.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = p.alpha;
+      ctx.fill();
+
+      p.x += p.vx;
+      p.y += p.vy;
+
+      if (p.x < 0 || p.x > w) p.vx *= -1;
+      if (p.y < 0 || p.y > h) p.vy *= -1;
+    });
+
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+
+  draw();
+}
+
+// =====================================================
+// TOAST
+// =====================================================
+let toastTimer;
+function showToast(msg) {
+  clearTimeout(toastTimer);
+  toast.textContent = msg;
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+}
+
+// =====================================================
+// SEARCH NAV BUTTON
+// =====================================================
+document.getElementById('search-btn').addEventListener('click', () => {
+  switchTab('library');
+  setTimeout(() => librarySearch.focus(), 100);
+});
+
+// =====================================================
+// KEYBOARD SHORTCUTS
+// =====================================================
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); playBtn.click(); }
+  if (e.code === 'ArrowRight') nextBtn.click();
+  if (e.code === 'ArrowLeft') prevBtn.click();
+  if (e.code === 'ArrowUp') { audio.volume = Math.min(1, audio.volume + 0.1); volBar.value = audio.volume; }
+  if (e.code === 'ArrowDown') { audio.volume = Math.max(0, audio.volume - 0.1); volBar.value = audio.volume; }
+});
+
+// =====================================================
+// START
+// =====================================================
+init();
+</script>
+</body>
+</html>
